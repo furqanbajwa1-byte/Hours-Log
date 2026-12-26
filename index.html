@@ -85,7 +85,7 @@ function draw(){
  const all=l.map(get).join(""),sc=l.map(d=>score(get(d))).filter(v=>v!==null),avg=a=>Math.round(a.reduce((x,y)=>x+y,0)/a.length),n=count(all);
  let h="";
  if(tab==="Day"){
-  h+='<div class="row" style="flex-wrap:wrap">'+Object.keys(C).map(k=>`<button style="flex:1 0 30%;background:${C[k][1]};color:${C[k][2]}" data-b="${k}" aria-pressed="${k===brush}">${C[k][0]}</button>`).join("")+'</div><p class="dim">Pick a category, then tap hours. Tap again to clear.</p>'+quick()+'<div class="g">'+[...get(day)].map((c,i)=>`<button data-h="${i}" ${C[c]?`style="background:${C[c][1]};color:${C[c][2]}"`:""}><b>${p(i)}:00</b><br>${C[c]?C[c][0].split(",")[0]:""}</button>`).join("")+"</div>";
+  h+='<div class="row" style="flex-wrap:wrap">'+Object.keys(C).map(k=>`<button style="flex:1 0 30%;background:${C[k][1]};color:${C[k][2]}" data-b="${k}" aria-pressed="${k===brush}">${C[k][0]}</button>`).join("")+'</div><p class="dim">Pick a category, then tap hours. Each box is the hour ending at that time. Tap again to clear.</p>'+quick()+'<div class="g">'+[...get(day)].map((c,i)=>`<button data-h="${i}" ${C[c]?`style="background:${C[c][1]};color:${C[c][2]}"`:""}><b>${p(i+1)}:00</b><br>${C[c]?C[c][0].split(",")[0]:""}</button>`).join("")+"</div>";
  }
  if(tab==="Day")h+=donut(get(day));
  h+=sc.length?`<div><span class="score">${avg(sc)}</span> ${word(avg(sc))}</div>`:`<p>${tab==="Day"?"Log "+(20-[...all].filter(c=>c!==".").length)+" more hours to get a score.":"No scored days here yet."}</p>`;
