@@ -43,7 +43,7 @@ input{width:70px;background:var(--card);border:1px solid var(--line);padding:4px
 <details><summary>Back up or move my log</summary><p class="dim">Copy the backup text and keep it in your notes. To restore, paste it here and tap Restore.</p><textarea id="bk" rows="4" style="width:100%" aria-label="Backup text"></textarea><div class="row"><button id="out">Copy backup</button><button id="in">Restore</button></div></details>
 </main>
 <script>
-const C={S:["Sleep","#4B2178","#fff"],T:["Study","#FFDA29","#111"],C:["College","#694833","#fff"],P:["Growth","#00C756","#111"],E:["Exercise","#A0DAA9","#111"],H:["Hobby","#4DC6E2","#111"],F:["Family, friends","#EFEFE8","#111"],R:["Routine, travel","#000000","#fff"],D:["Responsibilities","#444447","#fff"],W:["Scrolling","#B73438","#fff"]};
+const C={S:["Sleep","#4B2178","#fff"],T:["Study","#FFDA29","#111"],C:["College","#694833","#fff"],P:["Growth","#00C756","#111"],E:["Exercise","#A0DAA9","#111"],H:["Hobby","#4DC6E2","#111"],F:["Family, friends","#EFEFE8","#111"],R:["Routine, travel","#000000","#fff"],D:["Responsibilities","#444447","#fff"],N:["Content","#E8833A","#111"],W:["Scrolling","#B73438","#fff"]};
 const G={S:["Sleep",7.5],T:["Self-study",6],E:["Exercise",1],H:["Hobby",1],W:["Scrolling, max",1]};
 let data={},brush="S",tab="Day",day=new Date(),ready=false,db=null,path="";
 day.setHours(12,0,0,0);
