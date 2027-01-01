@@ -30,27 +30,37 @@ button[aria-pressed=true]{outline:3px solid var(--ink)}
 button.item{width:100%;text-align:left}select{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:8px}svg{width:100%;margin:8px 0}
 label{display:flex;justify-content:space-between;margin:6px 0}
 input{width:70px;background:var(--card);border:1px solid var(--line);padding:4px}
+dialog{background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:12px;width:min(440px,94vw);padding:14px}
+dialog .row input{flex:1;width:0;min-width:0;height:38px}dialog .row input[type=color]{flex:0 0 38px;padding:2px}dialog .row button[data-i]{flex:0 0 32px;padding:6px 0}
+.gr{display:grid;grid-template-columns:1fr 70px 70px;gap:8px;margin:6px 0}input[type=checkbox]{width:20px;height:20px}.err{color:#ff8a8a}
 </style>
 <main>
-<h1>Hour log</h1>
+<div class="row"><h1>Hour log</h1><button class="s" id="gear" aria-label="Settings">⚙️</button></div>
+<dialog id="set"></dialog>
 <div class="row" id="tabs"></div>
 <div class="row"><button class="s" id="prev" aria-label="Previous">‹</button><strong id="when" style="text-align:center"></strong><button class="s" id="next" aria-label="Next">›</button></div>
 <p id="msg">Loading your log…</p>
 <p id="streak" class="dim"></p>
 <div id="view"></div>
-<details><summary>My daily goals (hours)</summary><div id="goals"></div>
-<p class="dim">Score out of 100: study 50, sleep 25, exercise 10, keeping scrolling under your limit 10, hobby 5. Missing study hours costs extra. Growth (conferences, workshops) counts as half a study hour. A day is scored once 20 hours are logged.</p></details>
+<details><summary>My daily goals and points</summary><div id="goals"></div>
+<p class="dim">A day is scored once 20 hours are logged.</p></details>
 <details><summary>Back up or move my log</summary><p class="dim">Copy the backup text and keep it in your notes. To restore, paste it here and tap Restore.</p><textarea id="bk" rows="4" style="width:100%" aria-label="Backup text"></textarea><div class="row"><button id="out">Copy backup</button><button id="in">Restore</button></div></details>
 </main>
 <script>
-const C={S:["Sleep","#4B2178","#fff"],T:["Study","#FFDA29","#111"],C:["College","#694833","#fff"],P:["Growth","#00C756","#111"],E:["Exercise","#A0DAA9","#111"],H:["Hobby","#4DC6E2","#111"],F:["Family, friends","#EFEFE8","#111"],R:["Routine, travel","#000000","#fff"],D:["Responsibilities","#444447","#fff"],N:["Content","#E8833A","#111"],W:["Scrolling","#B73438","#fff"]};
-const G={S:["Sleep",7.5],T:["Self-study",6],E:["Exercise",1],H:["Hobby",1],W:["Scrolling, max",1]};
+const DEF=[["S","Sleep","#4B2178"],["T","Study","#FFDA29"],["C","College","#694833"],["P","Growth","#00C756"],["D","Responsibilities","#444447"],["E","Exercise","#A0DAA9"],["N","Content","#E8833A"],["H","Hobby","#4DC6E2"],["F","Family, friends","#EFEFE8"],["R","Routine, travel","#000000"],["W","Scrolling","#B73438"]];
+let C={};
+const G={S:7.5,T:6,E:1,H:1,W:1},PTS={S:25,T:50,E:10,H:5,W:10};
 let data={},brush="S",tab="Day",day=new Date(),ready=false,db=null,path="";
 day.setHours(12,0,0,0);
 const $=id=>document.getElementById(id),p=n=>String(n).padStart(2,"0");
 const mk=d=>"m"+d.getFullYear()+"-"+p(d.getMonth()+1);
 const get=d=>(data[mk(d)]||{})["d"+p(d.getDate())]||".".repeat(24);
-const goal=k=>Number((data.goals||{})[k]??G[k][1]);
+const goal=k=>Number((data.goals||{})[k]??G[k]);
+const cfg=()=>{try{return JSON.parse(data.settings.json)}catch(e){return{}}};
+const esc=t=>String(t).replace(/[&<>"]/g,c=>"&#"+c.charCodeAt(0)+";");
+const ink=h=>{const n=parseInt(h.slice(1),16);return((n>>16)*299+((n>>8)&255)*587+(n&255)*114)/1000>120?"#111":"#fff"};
+const slots=()=>(cfg().slots||DEF).filter(x=>/^[A-Za-z0-9]$/.test(x[0])&&/^#[0-9a-f]{6}$/i.test(x[2]));
+function apply(){C={};slots().forEach(([k,n,c,off])=>C[k]=[esc(n),c,ink(c),off]);if(!C[brush]||C[brush][3])brush=Object.keys(C).find(k=>!C[k][3])}
 const chain={},pending={};
 function save(id){
  if(!db){try{localStorage.setItem("hourlog",JSON.stringify(data))}catch(e){$("msg").textContent="This browser can’t save your log."}return}
@@ -59,13 +69,12 @@ function save(id){
 }
 function count(s){const n={};for(const c of s)if(C[c])n[c]=(n[c]||0)+1;return n}
 function score(s){
- const n=count(s),logged=24-[...s].filter(c=>c===".").length;
- if(logged<20)return null;
- const part=(k,w)=>w*(goal(k)>0?Math.min(1,(n[k]||0)/goal(k)):1);
- const sleep=25*Math.max(0,1-Math.max(0,Math.abs((n.S||0)-goal("S"))-.5)/3);
- const scroll=10*Math.max(0,1-Math.max(0,(n.W||0)-goal("W"))/2);
- const study=goal("T")>0?Math.min(1,((n.T||0)+(n.P||0)/2)/goal("T")):1;
- return Math.round(sleep+50*study**2+part("E",10)+part("H",5)+scroll);
+ const n=count(s);
+ if(24-[...s].filter(c=>c===".").length<20)return null;
+ const c=cfg(),P={...PTS,...c.pts},r=k=>goal(k)>0?Math.min(1,(n[k]||0)/goal(k)):1;
+ let t=goal("T")>0?Math.min(1,((n.T||0)+(c.half!==false?(n.P||0)/2:0))/goal("T")):1;
+ if(c.extra!==false)t*=t;
+ return Math.round(P.S*Math.max(0,1-Math.max(0,Math.abs((n.S||0)-goal("S"))-.5)/3)+P.T*t+P.E*r("E")+P.H*r("H")+P.W*Math.max(0,1-Math.max(0,(n.W||0)-goal("W"))/2));
 }
 const word=v=>v>=90?"Excellent":v>=80?"Good":v>=65?"Needs work":"Poor";
 const bar=(s)=>{const n=count(s);return '<div class="bar">'+Object.keys(C).map(k=>n[k]?`<i style="width:${n[k]/s.length*100}%;background:${C[k][1]}"></i>`:"").join("")+"</div>"};
@@ -79,6 +88,7 @@ function days(){
 }
 const fmt=(d,o)=>d.toLocaleDateString("en-GB",o);
 function draw(){
+ apply();
  [...$("tabs").children].forEach(b=>b.setAttribute("aria-pressed",b.textContent===tab));
  const l=days(),short={day:"numeric",month:"short"};
  $("when").textContent=tab==="Day"?fmt(day,{weekday:"short",...short}):tab==="Week"?fmt(l[0],short)+" to "+fmt(l[6],short):tab==="Month"?fmt(day,{month:"long",year:"numeric"}):day.getFullYear();
@@ -87,7 +97,7 @@ function draw(){
  const all=l.map(get).join(""),sc=l.map(d=>score(get(d))).filter(v=>v!==null),avg=a=>Math.round(a.reduce((x,y)=>x+y,0)/a.length),n=count(all);
  let h="";
  if(tab==="Day"){
-  h+='<div class="row" style="flex-wrap:wrap">'+Object.keys(C).map(k=>`<button style="flex:1 0 30%;background:${C[k][1]};color:${C[k][2]}" data-b="${k}" aria-pressed="${k===brush}">${C[k][0]}</button>`).join("")+'</div><p class="dim">Pick a category, then tap hours. Each box is the hour ending at that time. Tap again to clear.</p>'+quick()+'<div class="g">'+[...get(day)].map((c,i)=>`<button data-h="${i}" ${C[c]?`style="background:${C[c][1]};color:${C[c][2]}"`:""}><b>${p(i+1)}:00</b><br>${C[c]?C[c][0].split(",")[0]:""}</button>`).join("")+"</div>";
+  h+='<div class="row" style="flex-wrap:wrap">'+Object.keys(C).filter(k=>!C[k][3]).map(k=>`<button style="flex:1 0 30%;background:${C[k][1]};color:${C[k][2]}" data-b="${k}" aria-pressed="${k===brush}">${C[k][0]}</button>`).join("")+'</div><p class="dim">Pick a category, then tap hours. Each box is the hour ending at that time. Tap again to clear.</p>'+quick()+'<div class="g">'+[...get(day)].map((c,i)=>`<button data-h="${i}" ${C[c]?`style="background:${C[c][1]};color:${C[c][2]}"`:""}><b>${p(i+1)}:00</b><br>${C[c]?C[c][0].split(",")[0]:""}</button>`).join("")+"</div>";
  }
  if(tab==="Day")h+=donut(get(day));
  h+=sc.length?`<div><span class="score">${avg(sc)}</span> ${word(avg(sc))}</div>`:`<p>${tab==="Day"?"Log "+(20-[...all].filter(c=>c!==".").length)+" more hours to get a score.":"No scored days here yet."}</p>`;
@@ -99,13 +109,16 @@ function draw(){
   const rows=tab==="Year"?[...Array(12)].map((_,m)=>{const g=l.filter(d=>d.getMonth()===m);return[fmt(g[0],{month:"short"}),g]}):l.map(d=>[fmt(d,short),[d]]);
   const val=g=>{const v=g.map(d=>score(get(d))).filter(x=>x!==null);return v.length?avg(v):null};
   h+=graph(rows.map(r=>val(r[1])));
-  h+=tab==="Month"?calendar(l,val):rows.map(([name,g])=>tab==="Week"?`<button class="item" data-d="${g[0].getTime()}"><span>${name}</span>${strip(get(g[0]))}<b>${val(g)??"–"}</b></button>`:`<div class="item"><span>${name}</span>${bar(g.map(get).join(""))}<b>${val(g)??"–"}</b></div>`).join("");
+  h+=tab==="Month"?calendar(l,val):rows.map(([name,g])=>tab==="Week"?`<button class="item" data-d="${g[0].getTime()}"><span>${name}</span>${bar(get(g[0]))}<b>${val(g)??"–"}</b></button>`:`<div class="item"><span>${name}</span>${bar(g.map(get).join(""))}<b>${val(g)??"–"}</b></div>`).join("");
   if(tab==="Year")h+=scoreBars(rows,val);
  }
  $("view").innerHTML=h;
 }
+function total(){const t=Math.round([...document.querySelectorAll("[data-p]")].reduce((a,i)=>a+Number(i.value),0)*100)/100;$("total").textContent=`Points total: ${t} / 100`;return t}
 function goals(){
- $("goals").innerHTML=Object.keys(G).map(k=>`<label>${G[k][0]}<input type="number" min="0" max="24" step="0.5" data-g="${k}" value="${goal(k)}" ${ready?"":"disabled"}></label>`).join("");
+ apply();const c=cfg(),P={...PTS,...c.pts};
+ $("goals").innerHTML='<div class="gr"><span></span><b>Hours</b><b>Points</b></div>'+Object.keys(G).map(k=>`<div class="gr"><span>${C[k][0]}${k==="W"?" (max)":""}</span><input type="number" min="0" max="24" step="0.5" data-g="${k}" value="${goal(k)}" aria-label="Hours"><input type="number" min="0" max="100" data-p="${k}" value="${Number(P[k])}" aria-label="Points"></div>`).join("")+`<p id="total"></p><label>Growth counts as half a study hour<input type="checkbox" id="half" ${c.half!==false?"checked":""}></label><label>Missing study hours cost extra<input type="checkbox" id="extra" ${c.extra!==false?"checked":""}></label><p class="err" id="gerr" role="alert"></p><button id="gsave">Save goals</button>`;
+ total();
 }
 ["Day","Week","Month","Year"].forEach(t=>{const b=document.createElement("button");b.textContent=t;b.onclick=()=>{tab=t;draw()};$("tabs").append(b)});
 function move(x){if(tab==="Day")day.setDate(day.getDate()+x);else if(tab==="Week")day.setDate(day.getDate()+7*x);else if(tab==="Month")day.setMonth(day.getMonth()+x,1);else day.setFullYear(day.getFullYear()+x);draw()}
@@ -131,14 +144,41 @@ $("view").onclick=e=>{
  else{s[h]=s[h]===brush?".":brush;put(s)}
  draw();
 };
-$("goals").onchange=e=>{data.goals={...data.goals,[e.target.dataset.g]:+e.target.value};save("goals");draw()};
+$("goals").oninput=()=>{total();$("gerr").textContent=""};
+$("goals").onclick=e=>{
+ if(e.target.id!=="gsave"||!ready)return;
+ const hrs={},pts={},t=total();let bad="";
+ document.querySelectorAll("[data-g]").forEach(i=>{hrs[i.dataset.g]=+i.value;if(i.value===""||i.value<0||+i.value>24)bad="hours must be between 0 and 24."});
+ document.querySelectorAll("[data-p]").forEach(i=>{pts[i.dataset.p]=+i.value;if(i.value===""||+i.value<0)bad="every points box needs a number of 0 or more."});
+ if(!bad&&t!==100)bad=`points add up to ${t} but must be exactly 100. ${t>100?"Take off "+(t-100):"Add "+(100-t)}.`;
+ if(bad){$("gerr").textContent="Not saved: "+bad;return}
+ data.goals=hrs;data.settings={json:JSON.stringify({...cfg(),pts,half:$("half").checked,extra:$("extra").checked})};
+ save("goals");save("settings");$("gerr").textContent="Saved.";draw();
+};
+let draft=[];
+function panel(msg=""){
+ $("set").innerHTML='<h2>Settings</h2><p class="dim">Rename, recolour, add or remove slots. Top to bottom here is left to right in the week bars.</p>'+draft.map((x,i)=>x[3]?"":`<div class="row"><input type="color" data-i="${i}" data-f="2" value="${x[2]}" aria-label="Colour"><input data-i="${i}" data-f="1" value="${esc(x[1])}" maxlength="24" aria-label="Name"><button data-i="${i}" data-a="up" aria-label="Move up">↑</button><button data-i="${i}" data-a="down" aria-label="Move down">↓</button><button data-i="${i}" data-a="del" aria-label="Remove">✕</button></div>`).join("")+`<p class="err" role="alert">${msg}</p><div class="row"><button data-a="add">+ Add slot</button><button data-a="reset">Default order</button></div><div class="row"><button data-a="close">Cancel</button><button data-a="save">Save</button></div>`;
+}
+$("gear").onclick=()=>{if(!ready)return;draft=slots().map(x=>[...x]);panel();$("set").showModal()};
+$("set").oninput=e=>{const{i,f}=e.target.dataset;if(f)draft[i][f]=e.target.value};
+$("set").onclick=e=>{
+ const b=e.target.closest("button");if(!b)return;
+ const a=b.dataset.a,i=+b.dataset.i;
+ if(a==="close")return $("set").close();
+ if(a==="up"||a==="down"){const step=a==="up"?-1:1;let j=i+step;while(draft[j]&&draft[j][3])j+=step;if(draft[j])[draft[i],draft[j]]=[draft[j],draft[i]]}
+ if(a==="del"){if(({...PTS,...cfg().pts})[draft[i][0]]>0)return panel("This slot carries points. Set its points to 0 under My daily goals, then remove it.");draft[i][3]=1}
+ if(a==="add"){const k=[..."abcdefghijklmnopqrstuvwxyz0123456789"].find(c=>!draft.some(x=>x[0]===c));if(!k)return panel("No more slots can be added.");const w=draft.findIndex(x=>x[0]==="W");draft.splice(w<0?draft.length:w,0,[k,"New slot","#3b82f6"])}
+ if(a==="reset"){const at=x=>{const n=DEF.findIndex(d=>d[0]===x[0]);return n<0?DEF.length-1.5:n};draft.sort((x,y)=>at(x)-at(y))}
+ if(a==="save"){if(draft.some(x=>!x[3]&&!x[1].trim()))return panel("Every slot needs a name.");data.settings={json:JSON.stringify({...cfg(),slots:draft})};save("settings");$("set").close();goals();draw();return}
+ panel();
+};
 function start(){ready=true;goals();draw()}
 $("out").onclick=()=>{if(!ready)return;$("bk").value=JSON.stringify(data);$("bk").select();navigator.clipboard?.writeText($("bk").value).catch(()=>{})};
 $("in").onclick=()=>{
  if(!ready)return;
  try{
   const b=JSON.parse($("bk").value);
-  Object.keys(b).filter(k=>/^(goals|m\d{4}-\d{2})$/.test(k)).forEach(k=>{data[k]={...data[k],...b[k]};save(k)});
+  Object.keys(b).filter(k=>/^(goals|settings|m\d{4}-\d{2})$/.test(k)).forEach(k=>{data[k]={...data[k],...b[k]};save(k)});
   goals();draw();$("bk").value="Restored.";
  }catch(e){$("bk").value="That isn’t a complete backup. Paste the whole text."}
 };
